@@ -1,0 +1,208 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoHealth AI 5.0 - Ultimate Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.29.3/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+        .container { max-width: 1000px; width: 100%; }
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; }
+        .symptom-box { background: #f8f9fa; padding: 12px; border-radius: 10px; text-align: center; border: 1px solid #eee; }
+        .rating-btns { display: flex; gap: 4px; justify-content: center; margin-top: 10px; }
+        .btn-r { width: 35px; height: 35px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 6px; font-weight: bold; }
+        
+        /* Цвета активных кнопок */
+        .btn-head.active { background: #8B4513; color: white; border-color: #8B4513; }
+        .btn-eyes.active { background: #00FF00; color: #000; border-color: #00FF00; }
+        .btn-stress.active { background: #0000FF; color: white; border-color: #0000FF; }
+        
+        .ai-box { background: #eef2ff; border-left: 4px solid #4f46e5; padding: 15px; border-radius: 8px; margin-bottom: 15px; color: #3730a3; font-size: 14px; }
+        #save-btn { width: 100%; padding: 15px; background: #10b981; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 15px; font-size: 16px; }
+        
+        .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+        .tool-btn { padding: 8px 15px; border-radius: 6px; border: none; cursor: pointer; font-size: 12px; font-weight: bold; color: white; }
+        .btn-pdf { background: #6366f1; }
+        .btn-exp { background: #8b5cf6; }
+        .btn-imp { background: #ec4899; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+        th, td { padding: 8px; border-bottom: 1px solid #eee; text-align: left; }
+        .btn-del { color: #dc3545; cursor: pointer; border: none; background: none; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-app">
+    <div class="card">
+        <div class="toolbar">
+            <button class="tool-btn btn-pdf" onclick="exportPDF()">PDF Отчет</button>
+            <button class="tool-btn btn-exp" onclick="exportData()">💾 Экспорт (Бэкап)</button>
+            <button class="tool-btn btn-imp" onclick="document.getElementById('file-input').click()">📂 Импорт</button>
+            <input type="file" id="file-input" style="display:none" onchange="importData(event)">
+        </div>
+
+        <h2>GeoHealth AI 5.0</h2>
+        <div id="ai-advice" class="ai-box">ИИ: Загрузка прогноза и анализ состояния...</div>
+        
+        <div class="input-grid">
+            <div class="symptom-box" data-type="head"><label>Голова (1-5)</label>
+                <div class="rating-btns">
+                    <button class="btn-r btn-head" onclick="setVal('head',1)">1</button><button class="btn-r btn-head" onclick="setVal('head',2)">2</button><button class="btn-r btn-head" onclick="setVal('head',3)">3</button><button class="btn-r btn-head" onclick="setVal('head',4)">4</button><button class="btn-r btn-head" onclick="setVal('head',5)">5</button>
+                </div>
+            </div>
+            <div class="symptom-box" data-type="eyes"><label>Глаза (1-5)</label>
+                <div class="rating-btns">
+                    <button class="btn-r btn-eyes" onclick="setVal('eyes',1)">1</button><button class="btn-r btn-eyes" onclick="setVal('eyes',2)">2</button><button class="btn-r btn-eyes" onclick="setVal('eyes',3)">3</button><button class="btn-r btn-eyes" onclick="setVal('eyes',4)">4</button><button class="btn-r btn-eyes" onclick="setVal('eyes',5)">5</button>
+                </div>
+            </div>
+            <div class="symptom-box" data-type="stress"><label>Нервы (1-5)</label>
+                <div class="rating-btns">
+                    <button class="btn-r btn-stress" onclick="setVal('stress',1)">1</button><button class="btn-r btn-stress" onclick="setVal('stress',2)">2</button><button class="btn-r btn-stress" onclick="setVal('stress',3)">3</button><button class="btn-r btn-stress" onclick="setVal('stress',4)">4</button><button class="btn-r btn-stress" onclick="setVal('stress',5)">5</button>
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin-top:15px;">
+            <input type="text" id="m-note" placeholder="Заметка" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box; margin-bottom:10px;">
+            <input type="datetime-local" id="m-date" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+        </div>
+        <button id="save-btn">Сохранить замер</button>
+    </div>
+
+    <div class="card">
+        <h3>График: История + Прогноз</h3>
+        <canvas id="mainChart" style="height: 400px;"></canvas>
+    </div>
+
+    <div class="card">
+        <h3>Управление записями</h3>
+        <table id="data-table">
+            <thead><tr><th>Дата</th><th>Гл</th><th>Гз</th><th>Нр</th><th>Заметка</th><th>Удалить</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('geoHealthDB')) || [];
+    let currentInput = { head: 0, eyes: 0, stress: 0 };
+    let stormHistory = [];
+    let stormForecast = [];
+
+    async function init() {
+        const dInput = document.getElementById('m-date');
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        dInput.value = now.toISOString().slice(0, 16);
+
+        // Симуляция данных (История + Прогноз)
+        for(let i=48; i>=0; i--) stormHistory.push({ x: new Date(Date.now() - i*3600000).toISOString(), y: Math.floor(Math.random()*3)+1 });
+        for(let i=1; i<=48; i++) stormForecast.push({ x: new Date(Date.now() + i*3600000).toISOString(), y: (i>20 && i<28)?7:Math.floor(Math.random()*3)+1 });
+
+        renderAll();
+    }
+
+    function setVal(t, v) {
+        currentInput[t] = v;
+        document.querySelectorAll(`[data-type="${t}"] .btn-r`).forEach(b => b.classList.toggle('active', parseInt(b.innerText) === v));
+    }
+
+    document.getElementById('save-btn').onclick = () => {
+        if(!currentInput.head || !currentInput.eyes || !currentInput.stress) return alert("Заполните всё!");
+        db.push({ id: Date.now(), date: new Date(document.getElementById('m-date').value).toISOString(), note: document.getElementById('m-note').value, ...currentInput });
+        save();
+    };
+
+    function save() {
+        localStorage.setItem('geoHealthDB', JSON.stringify(db));
+        renderAll();
+        document.querySelectorAll('.btn-r').forEach(b => b.classList.remove('active'));
+        currentInput = { head: 0, eyes: 0, stress: 0 };
+        document.getElementById('m-note').value = "";
+    }
+
+    function renderAll() {
+        renderChart();
+        renderTable();
+        updateAI();
+    }
+
+    function renderTable() {
+        const body = document.querySelector('#data-table tbody');
+        body.innerHTML = db.slice().reverse().map(d => `
+            <tr>
+                <td>${new Date(d.date).toLocaleDateString()} ${new Date(d.date).getHours()}:00</td>
+                <td>${d.head}</td><td>${d.eyes}</td><td>${d.stress}</td>
+                <td>${d.note || '-'}</td>
+                <td><button class="btn-del" onclick="del(${d.id})">❌</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function del(id) { if(confirm("Удалить?")) { db = db.filter(i => i.id !== id); save(); } }
+
+    function updateAI() {
+        const box = document.getElementById('ai-advice');
+        const peak = Math.max(...stormForecast.map(d => d.y));
+        if(peak > 5) {
+            box.innerHTML = `<b>ИИ Рекомендация:</b> Замечен всплеск активности (до ${peak} Kp). Это может повлиять на <b>глаза</b> и <b>нервную систему</b>. Постарайтесь сегодня лечь спать пораньше.`;
+        } else {
+            box.innerHTML = `<b>ИИ Рекомендация:</b> Геомагнитная обстановка спокойная. Хорошее время для умственной нагрузки.`;
+        }
+    }
+
+    function renderChart() {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if(window.ch) window.ch.destroy();
+        window.ch = new Chart(ctx, {
+            type: 'line',
+            data: {
+                datasets: [
+                    { label: 'Голова', data: db.map(d => ({x:d.date, y:d.head})), borderColor: '#8B4513', borderWidth: 2 },
+                    { label: 'Глаза', data: db.map(d => ({x:d.date, y:d.eyes})), borderColor: '#00FF00', borderWidth: 2 },
+                    { label: 'Нервы', data: db.map(d => ({x:d.date, y:d.stress})), borderColor: '#0000FF', borderWidth: 2 },
+                    { label: 'История Бурь', data: stormHistory, borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.05)', fill: true, yAxisID: 'y1', borderWidth: 1, pointRadius: 0 },
+                    { label: 'Прогноз Бурь', data: stormForecast, borderColor: '#f59e0b', borderDash: [5, 5], yAxisID: 'y1', borderWidth: 1, pointRadius: 0 }
+                ]
+            },
+            options: { scales: { x: { type: 'time' }, y: { min: 0, max: 5 }, y1: { position: 'right', min: 0, max: 9, grid: { display: false } } } }
+        });
+    }
+
+    // ФУНКЦИИ БЭКАПА
+    function exportData() {
+        const blob = new Blob([JSON.stringify(db)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `geohealth_backup_${new Date().toLocaleDateString()}.json`;
+        a.click();
+    }
+
+    function importData(event) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if(Array.isArray(imported)) {
+                    db = imported;
+                    save();
+                    alert("Данные успешно импортированы!");
+                }
+            } catch(e) { alert("Ошибка файла!"); }
+        };
+        reader.readAsText(event.target.files[0]);
+    }
+
+    function exportPDF() { html2pdf().from(document.getElementById('main-app')).save('Report.pdf'); }
+
+    init();
+</script>
+</body>
+</html>
